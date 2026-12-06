@@ -23,9 +23,11 @@ const os = require('os');
 
 const mqtt = require('mqtt');
 const { WebSocketServer } = require('ws');
+const { Client: FTPClient } = require('basic-ftp');
 const cam = require('./cam');
 const discover = require('./discover');
 
+const IDLE_MS = 60 * 1000;   // 无人观看 60s 后让摄像头进入静默
 const PORT = parseInt(process.env.PORT || '8848', 10);
 const WEB_DIR = path.join(__dirname, '..', 'web');
 const MOCK = process.argv.includes('--mock');
@@ -68,15 +70,57 @@ class PrinterSession {
     this.retry = 0;
     this.timer = null;
     this.stopped = false;
+    this.away = new WeakSet();
+    this.mjpeg = 0;
+    this.streams = new Set();
+    this.idleTimer = null;
+    this.cameraPaused = false;
   }
 
   attach(ws) {
+    this.away.delete(ws);
+    this.noteActivity();
     this.clients.add(ws);
     if (this.lastPayload) send(ws, this.lastPayload);
     send(ws, { type: 'state', online: this.connected });
   }
 
-  detach(ws) { this.clients.delete(ws); }
+  detach(ws) {
+    this.clients.delete(ws);
+    this.away.delete(ws);
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.enterIdle(), IDLE_MS);
+  }
+
+  setPresence(ws, active) {
+    if (active === false) this.away.add(ws); else this.away.delete(ws);
+    if (active === false) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = setTimeout(() => this.enterIdle(), IDLE_MS);
+    } else this.noteActivity();
+  }
+
+  activeViewers() {
+    let n = this.mjpeg;
+    for (const c of this.clients) {
+      if (!this.away.has(c) && c.readyState === 1) n++;
+    }
+    return n;
+  }
+
+  noteActivity() {
+    this.cameraPaused = false;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.enterIdle(), IDLE_MS);
+  }
+
+  enterIdle() {
+    if (this.activeViewers() > 0) return;
+    this.cameraPaused = true;
+    for (const h of this.streams) { try { h.kill(); } catch (e) {} }
+    this.streams.clear();
+    console.log('[idle] 无人观看，摄像头已暂停');
+  }
 
   broadcast(obj) {
     const s = JSON.stringify(obj);
@@ -203,6 +247,9 @@ class PrinterSession {
   teardown() {
     this.stopped = true;
     clearTimeout(this.timer);
+    clearTimeout(this.idleTimer);
+    for (const h of this.streams) { try { h.kill(); } catch (e) {} }
+    this.streams.clear();
     clearInterval(this.warmup);
     if (this.client) {
       try { this.client.removeAllListeners(); this.client.end(true); } catch (e) {}
@@ -297,6 +344,7 @@ function getSession(cfg) {
   if (session) session.teardown();
   session = new PrinterSession(cfg);
   session.start();
+  session.noteActivity();
   return session;
 }
 
@@ -364,11 +412,101 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 打印机 FTPS 文件列表（implicit TLS 990，照搬 bambu-printer-mcp 的实现）
+  if (u.pathname === '/api/files') {
+    const cfg = session && session.cfg;
+    const ip = (cfg && cfg.ip) || PRESET.ip;
+    const code = (cfg && cfg.code) || PRESET.code;
+    if (!ip || !code) { res.writeHead(503, {'Content-Type':'application/json'}); res.end(JSON.stringify({ok:false,error:'未连接打印机'})); return; }
+    const client = new FTPClient(15000);
+    try {
+      await client.access({ host: ip, port: 990, user: 'bblp', password: code,
+        secure: 'implicit', secureOptions: { rejectUnauthorized: false, host: ip } });
+      const dirs = {};
+      for (const dir of ['cache', 'timelapse', 'logs']) {
+        try {
+          const list = await client.list(dir);
+          dirs[dir] = list.filter(x => !x.isDirectory)
+            .map(x => ({ name: x.name, size: Number(x.size) || 0 }))
+            .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        } catch (e) { dirs[dir] = []; }
+      }
+      let root = [];
+      try { root = (await client.list()).map(x => ({ name: x.name, size: Number(x.size) || 0, dir: !!x.isDirectory })); } catch (e) {}
+      res.writeHead(200, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+      res.end(JSON.stringify({ ok:true, root, directories: dirs }));
+    } catch (e) {
+      res.writeHead(500, {'Content-Type':'application/json; charset=utf-8'});
+      res.end(JSON.stringify({ ok:false, error:String(e && e.message || e) }));
+    } finally { client.close(); }
+    return;
+  }
+
+  // 从打印机 FTPS 下载单个文件（延时摄影视频等）
+  // GET /api/file?dir=timelapse&name=xxx.mp4
+  if (u.pathname === '/api/file') {
+    const cfg = session && session.cfg;
+    const ip = (cfg && cfg.ip) || PRESET.ip;
+    const code = (cfg && cfg.code) || PRESET.code;
+    if (!ip || !code) { res.writeHead(503, {'Content-Type':'application/json'}); res.end(JSON.stringify({ok:false,error:'未连接打印机'})); return; }
+
+    const dir = String(u.query.dir || '');
+    const name = String(u.query.name || '');
+    // 目录白名单 + 文件名防路径穿越
+    const dirMap = { cache: 'cache', timelapse: 'timelapse', logs: 'logs', root: '' };
+    if (!(dir in dirMap) || !name || /[/\\\x00]/.test(name) || name === '.' || name === '..') {
+      res.writeHead(400, {'Content-Type':'application/json; charset=utf-8'});
+      res.end(JSON.stringify({ok:false, error:'非法的文件参数'})); return;
+    }
+    const remote = dirMap[dir] ? (dirMap[dir] + '/' + name) : name;
+
+    const client = new FTPClient(30000);
+    let stream = null;
+    try {
+      await client.access({ host: ip, port: 990, user: 'bblp', password: code,
+        secure: 'implicit', secureOptions: { rejectUnauthorized: false, host: ip } });
+      // basic-ftp 的 download() 在这台 vsftpd 上有兼容问题；
+      // downloadTo(writable) 实测可靠，用 PassThrough 转成可读流再回给浏览器。
+      const { PassThrough } = require('stream');
+      const pass = new PassThrough();
+      stream = pass;
+      client.downloadTo(pass, remote).catch((e) => { try { pass.destroy(e); } catch (e2) {} });
+
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      const mime = { mp4:'video/mp4', avi:'video/x-msvideo', mov:'video/quicktime',
+                     mkv:'video/x-matroska', '3mf':'model/3mf', gcode:'text/plain',
+                     log:'text/plain', txt:'text/plain', png:'image/png', jpg:'image/jpeg' }[ext] || 'application/octet-stream';
+      // RFC 5987：filename*=UTF-8''... 支持中文文件名
+      const asciiName = name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+      const encName = encodeURIComponent(name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Disposition': "attachment; filename=\"" + asciiName + "\"; filename*=UTF-8''" + encName,
+        'Cache-Control': 'no-store'
+      });
+      stream.on('error', () => { try { res.destroy(); } catch (e) {} });
+      res.on('close', () => { try { stream.destroy(); } catch (e) {} });
+      stream.pipe(res);
+    } catch (e) {
+      try { if (stream) stream.destroy(); } catch (e2) {}
+      if (!res.headersSent) {
+        res.writeHead(500, {'Content-Type':'application/json; charset=utf-8'});
+        res.end(JSON.stringify({ok:false, error:String(e && e.message || e)}));
+      } else { try { res.end(); } catch (e2) {} }
+    } finally {
+      // 传完再关控制连接，别提前掐断数据流
+      res.on('close', () => { try { client.close(); } catch (e) {} });
+    }
+    return;
+  }
+
   if (u.pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
       ok: true, mock: MOCK, cam: cam.available(), model: PRESET.model,
       camChannel: cam.channelOf(session && session.cfg),
+      idle: !!(session && session.cameraPaused),
+      viewers: session && session.activeViewers ? session.activeViewers() : 0,
       session: session ? { serial: session.serial, online: session.connected, ip: session.cfg && session.cfg.ip } : null
     }));
     return;
@@ -394,7 +532,26 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/api/cam.mjpg') {
     const cfg = session && session.cfg;
     if (!cfg || !cfg.ip) { res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('未连接打印机'); return; }
-    cam.stream(cfg, req, res, { width: parseInt(u.query.w || '640', 10), fps: parseInt(u.query.fps || '12', 10) });
+    session.noteActivity();
+    session.mjpeg++;
+    let released = false;
+    const handle = cam.stream(cfg, req, res, {
+      width: parseInt(u.query.w || '640', 10),
+      fps: parseInt(u.query.fps || '12', 10),
+      q: parseInt(u.query.q || '7', 10)
+    });
+    if (handle) session.streams.add(handle);
+    const release = () => {
+      if (released) return;
+      released = true;
+      session.mjpeg--;
+      if (handle) session.streams.delete(handle);
+      clearTimeout(session.idleTimer);
+      session.idleTimer = setTimeout(() => session.enterIdle(), IDLE_MS);
+    };
+    req.on('close', release);
+    req.on('aborted', release);
+    res.on('close', release);
     return;
   }
 
@@ -439,6 +596,8 @@ wss.on('connection', (ws) => {
       }
       sess = getSession({ ip, code, serial, model });
       sess.attach(ws);
+    } else if (msg.type === 'presence') {
+      if (sess) sess.setPresence(ws, msg.active !== false);
     } else if (msg.type === 'command') {
       if (sess) sess.command(msg.payload);
     }

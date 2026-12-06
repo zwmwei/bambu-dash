@@ -195,7 +195,7 @@
     position:relative;margin-top:9px;border-radius:14px;overflow:hidden;
     background:#05070a;aspect-ratio:16/9;border:1px solid var(--line);
   }
-  .camframe img{width:100%;height:100%;object-fit:cover;display:block}
+  .camframe img{width:100%;height:100%;object-fit:contain;display:block}
   .camph{
     position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;
     align-items:center;justify-content:center;color:var(--dim);font-size:12.5px;
@@ -312,6 +312,137 @@
 
   .foot{text-align:center;font-size:11px;color:var(--dim2);margin-top:16px;line-height:1.6}
   .foot b{color:var(--dim);font-weight:600}
+
+  /* ============ 横屏 / 桌面布局扩展 ============ */
+  #app{ max-width:520px }
+  /* 宽屏桌面：三栏 */
+  @media (min-width: 1040px) {
+    #app{ max-width:min(1500px,96vw); padding:8px 18px 24px;
+          display:grid; grid-template-columns:minmax(240px,1fr) minmax(340px,1.3fr) minmax(260px,.9fr);
+          grid-template-areas:"top top top" "left mid right" "foot foot foot"; gap:12px; align-items:start; }
+    .topbar{ grid-area:top; padding:8px 2px 10px; }
+    .foot{ grid-area:foot; margin-top:4px; }
+    #tcardWrap{ grid-area:left; }
+    #camCard{ grid-area:mid; }
+    #ctrlWrap{ grid-area:right; }
+    #amsCard,#chartCard,#metaWrap{ display:none; }
+    .hero{ padding:12px; gap:12px; }
+    .ringWrap,.ring,.ringWrap svg{ width:112px;height:112px }
+    .pct{ font-size:28px }
+    .camframe{ aspect-ratio:16/9; height:auto; max-height:min(62vh,560px); }
+  }
+  /* 中等屏 / 手机横屏：两栏（左状态+控制，右摄像头），整体不溢出 */
+  @media (min-width: 620px) and (max-width: 1039px) {
+    #app{ max-width:100%; padding:6px 12px 18px;
+          display:grid; grid-template-columns:minmax(250px,1fr) minmax(300px,1.25fr);
+          grid-template-areas:"top top" "left mid" "right right" "foot foot"; gap:10px; align-items:start; }
+    .topbar{ grid-area:top; padding:4px 2px 8px; }
+    .foot{ grid-area:foot; margin-top:2px; }
+    #tcardWrap{ grid-area:left; }
+    #camCard{ grid-area:mid; }
+    #ctrlWrap{ grid-area:right; display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; }
+    #ctrlWrap > .ctrl{ grid-column:1/-1; margin-top:0 }
+    #ctrlWrap > .ctrlnote{ grid-column:1/-1; margin:0 }
+    #amsCard,#chartCard,#metaWrap{ display:none; }
+    .hero{ padding:10px; gap:10px; }
+    .ringWrap,.ring,.ringWrap svg{ width:88px;height:88px }
+    .pct{ font-size:23px }
+    .camframe{ aspect-ratio:16/9; height:auto; }
+    .jog-card,.file-card{ margin-top:0 }
+  }
+  /* 把原本散落的元素包进 grid 区域用的容器 */
+  #tcardWrap{ display:block }
+  #ctrlWrap{ display:block }
+  /* ---------- 点动控制 ---------- */
+  .jog-card{ background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:10px }
+  .jog-grid{ display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:250px;margin:10px auto 0 }
+  .jgrid{ display:flex;flex-direction:column;align-items:center;gap:6px }
+  .jbtn{ width:52px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);
+         color:var(--txt);font-size:17px;font-weight:700;cursor:pointer;font-family:inherit;transition:.12s }
+  .jbtn:hover:not(:disabled){ border-color:rgba(0,193,106,.6);background:rgba(0,193,106,.12) }
+  .jbtn:active:not(:disabled){ transform:scale(.94) }
+  .jbtn:disabled{ opacity:.35;cursor:not-allowed }
+  .jbtn.dim{ color:var(--dim2);font-size:15px }
+  .jstep{ display:flex;align-items:center;justify-content:center;gap:7px;margin-top:11px;font-size:12px;color:var(--dim) }
+  .jstep button{ width:30px;height:27px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+                 color:var(--txt);font-size:13px;cursor:pointer;font-family:inherit }
+  .jstep b{ color:var(--green);font-size:14px;min-width:34px;text-align:center }
+  .jogwarn{ font-size:10.5px;color:var(--dim2);line-height:1.5;text-align:center;margin-top:9px }
+  .jogwarn b{ color:var(--orange) }
+  /* ---------- 文件浏览 ---------- */
+  .file-card{ background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:10px }
+  .ftabs{ display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap }
+  .ftab{ font-size:12px;font-weight:650;padding:6px 11px;border-radius:8px;border:1px solid var(--line);
+         background:var(--panel2);color:var(--dim);cursor:pointer;font-family:inherit }
+  .ftab.on{ background:rgba(0,193,106,.14);border-color:rgba(0,193,106,.45);color:#4fdda0 }
+  .flist{ max-height:min(38vh,330px);overflow:auto;display:flex;flex-direction:column;gap:3px }
+  .fitem{ display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:#0f151c;
+          font-size:12px;color:#c3d0dd;cursor:pointer;line-height:1.35 }
+  .fitem:hover{ background:#182029 }
+  .fitem .fi{ flex:none;font-size:13px;color:var(--blue) }
+  .fitem .fn{ flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+  .fitem .fp{ flex:none;font-size:10.5px;color:var(--green);font-weight:650;opacity:.85 }
+  .fitem .fs{ flex:none;font-size:10.5px;color:var(--dim2);font-variant-numeric:tabular-nums;white-space:nowrap }
+  .fitem.isdir .fs{ opacity:.6 }
+  .fempty{ font-size:12px;color:var(--dim2);padding:12px;text-align:center }
+  .fload{ font-size:12px;color:var(--dim);padding:12px;text-align:center }
+
+
+  /* ===== 可拖拽模块布局 ===== */
+  #app{display:block!important;max-width:none!important;width:100%;padding:0 12px calc(20px + env(safe-area-inset-bottom))}
+  #board{position:relative;width:100%;min-height:600px;margin-top:2px}
+  #amsCard,#chartCard,#metaWrap{display:block!important}
+  .tile{
+    position:absolute;display:flex;flex-direction:column;min-width:200px;min-height:110px;
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 6px 18px rgba(0,0,0,.22);overflow:hidden;
+  }
+  .tile.dragging{z-index:1000!important;opacity:.93;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+  .tile-hd{
+    height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:0 10px 0 13px;cursor:grab;user-select:none;-webkit-user-select:none;
+    touch-action:none;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.035),transparent);
+  }
+  .tile-hd:active{cursor:grabbing}
+  .tile-hd .tt{font-size:11.5px;font-weight:700;letter-spacing:.7px;color:var(--dim);text-transform:uppercase}
+  .tile-hd .grip{font-size:13px;color:var(--dim2);letter-spacing:1px;line-height:1}
+  .tile-bd{flex:1;min-height:0;overflow:auto;padding:9px 11px}
+  .tile-bd>*{margin-top:0!important}
+  /* 把原卡片融进 tile，避免双层边框 */
+  .tile-bd>.card,.tile-bd>.hero,.tile-bd>.temps,.tile-bd>.file-card,
+  .tile-bd>.jog-card,.tile-bd>.chartbox,.tile-bd>.meta,.tile-bd>.alert{
+    border:0!important;background:transparent!important;padding:0!important;
+    margin:0!important;border-radius:0!important;box-shadow:none!important;
+  }
+  /* tile 内摄像头铺满 */
+  .tile[data-tile=camera] .camframe{aspect-ratio:auto;height:100%;max-height:none;margin-top:6px}
+  .tile-rz{
+    position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;z-index:5;
+    background:linear-gradient(135deg,transparent 46%,var(--dim2) 46%,var(--dim2) 56%,
+              transparent 56%,transparent 68%,var(--dim2) 68%,var(--dim2) 78%,transparent 78%);
+  }
+  .camq{font-size:10px;font-weight:700;line-height:1;padding:4px 6px;border-radius:6px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--dim2);cursor:pointer;
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1),background .2s,color .2s}
+  .camq:hover{color:var(--txt);transform:translateY(-1px)}
+  .camq.on{background:rgba(0,193,106,.16);border-color:rgba(0,193,106,.5);color:#4fdda0}
+  .board-tools{position:fixed;right:14px;bottom:14px;z-index:900;display:flex;gap:8px}
+  .board-tools button{
+    font:inherit;font-size:12px;font-weight:650;color:var(--dim);
+    background:rgba(19,25,32,.92);border:1px solid var(--line);border-radius:10px;
+    padding:8px 12px;cursor:pointer;backdrop-filter:blur(6px);
+  }
+  .board-tools button:hover{color:var(--txt);border-color:var(--dim2)}
+  .fdl{
+    display:inline-grid;place-items:center;width:26px;height:24px;margin-left:6px;
+    border-radius:6px;background:var(--panel2);color:var(--blue);font-size:14px;
+    text-decoration:none;flex:none;
+  }
+  .fdl:hover{background:rgba(63,169,255,.16)}
+  .fitem{display:flex;align-items:center}
+  .fitem .fn{flex:1;min-width:0}
+
 </style>
 </head>
 <body>
@@ -331,6 +462,7 @@
     </div>
   </header>
 
+  <div id="tcardWrap">
   <section class="hero" id="hero">
     <div class="ringWrap">
       <svg class="ring" viewBox="0 0 120 120">
@@ -379,10 +511,16 @@
 
   <div class="alert" id="alertBox"></div>
 
+  </div><!-- /tcardWrap -->
   <section class="card" id="camCard">
-    <div class="card-h" style="display:flex;justify-content:space-between;align-items:center">
+    <div class="card-h" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
       <span>摄像头</span>
-      <span id="camMeta" style="font-size:11px;color:var(--dim2);letter-spacing:0;text-transform:none;cursor:pointer">点击开启</span>
+      <span style="display:flex;align-items:center;gap:5px;white-space:nowrap">
+        <span class="camq" data-q="smooth" title="640×360 · 12fps · 最省 CPU">流畅</span>
+        <span class="camq" data-q="hd" title="1280×720 · 30fps · 推荐">高清</span>
+        <span class="camq" data-q="fhd" title="1920×1080 · 30fps · 满帧原生">超清</span>
+        <span id="camMeta" style="font-size:11px;color:var(--dim2);letter-spacing:0;text-transform:none;cursor:pointer">点击开启</span>
+      </span>
     </div>
     <div class="camframe">
       <img id="camImg" alt="" style="display:none">
@@ -394,7 +532,7 @@
     </div>
   </section>
 
-  <section class="card" style="margin-top:10px">
+  <section class="card" id="amsCard" style="margin-top:10px">
     <div class="card-h" style="display:flex;justify-content:space-between;align-items:center">
       <span>AMS 料盘</span>
       <span id="amsMeta" style="font-size:11px;color:var(--dim2);letter-spacing:0;text-transform:none">—</span>
@@ -402,7 +540,7 @@
     <div class="ams-grid" id="amsGrid"></div>
   </section>
 
-  <section class="card chartbox">
+  <section class="card chartbox" id="chartCard">
     <div class="chart-legend">
       <span><i style="background:var(--orange)"></i>喷头</span>
       <span><i style="background:var(--blue)"></i>热床</span>
@@ -411,13 +549,14 @@
     <canvas id="chart"></canvas>
   </section>
 
-  <section class="meta">
+  <section class="meta" id="metaWrap">
     <div class="mi"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.2c1.6 1.5 1.6 3.6 0 5.1M12 20.8c-1.6-1.5-1.6-3.6 0-5.1M3.2 12c1.5-1.6 3.6-1.6 5.1 0M20.8 12c-1.5 1.6-3.6 1.6-5.1 0"/></svg></div><div class="txt"><div class="mk">风扇</div><div class="mv num" id="metaFan">—</div></div></div>
     <div class="mi"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19v-3M9.3 19v-6M14.7 19V9.5M20 19V5"/></svg></div><div class="txt"><div class="mk">信号</div><div class="mv num" id="metaWifi">—</div></div></div>
     <div class="mi"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13.5 3 5 13.8h5.2L9.8 21l8.6-10.9h-5.2z"/></svg></div><div class="txt"><div class="mk">速度</div><div class="mv" id="metaSpeed">—</div></div></div>
     <div class="mi"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 4.5v5"/></svg></div><div class="txt"><div class="mk">机型</div><div class="mv" id="metaModel">—</div></div></div>
   </section>
 
+  <div id="ctrlWrap">
   <div class="ctrl" id="ctrlBox">
     <button class="btn pri" id="btnPause" disabled>暂停</button>
     <button class="btn" id="btnResume" disabled>继续</button>
@@ -426,6 +565,33 @@
   </div>
 
   <p class="ctrlnote" id="ctrlNote"></p>
+  <div class="jog-card">
+    <div class="card-h">X / Y 点动 <span style="float:right;letter-spacing:0;text-transform:none;color:var(--dim2)">仅在空闲时可用</span></div>
+    <div class="jog-grid">
+      <div></div>
+      <div class="jgrid"><button class="jbtn" data-jog="Y+" title="Y+">▲</button><span style="font-size:10px;color:var(--dim2)">Y+</span></div>
+      <div></div>
+      <div class="jgrid"><button class="jbtn" data-jog="X-" title="X-">◀</button><span style="font-size:10px;color:var(--dim2)">X-</span></div>
+      <div class="jgrid"><button class="jbtn dim" id="jogHome" title="归位(Home)">⌂</button><span style="font-size:10px;color:var(--dim2)">HOME</span></div>
+      <div class="jgrid"><button class="jbtn" data-jog="X+" title="X+">▶</button><span style="font-size:10px;color:var(--dim2)">X+</span></div>
+      <div></div>
+      <div class="jgrid"><button class="jbtn" data-jog="Y-" title="Y-">▼</button><span style="font-size:10px;color:var(--dim2)">Y-</span></div>
+      <div></div>
+    </div>
+    <div class="jstep">步长 <button id="stepDn">−</button><b id="stepVal">10</b><button id="stepUp">+</button> mm</div>
+    <div class="jogwarn">⚠ 点动前确认喷头无遮挡。<b>打印中会强制禁用</b>，每条指令都需二次确认。</div>
+  </div>
+  <div class="file-card" id="fileWrap">
+    <div class="card-h">打印机文件 <span id="fileMeta" style="float:right;letter-spacing:0;text-transform:none;color:var(--dim2)"></span></div>
+    <div class="ftabs">
+      <button class="ftab on" data-dir="cache">模型 cache/</button>
+      <button class="ftab" data-dir="timelapse">延时摄影</button>
+      <button class="ftab" data-dir="logs">日志</button>
+      <button class="ftab" data-dir="root">根目录</button>
+    </div>
+    <div class="flist" id="flist"><div class="fload">点标签加载文件…</div></div>
+  </div>
+  </div><!-- /ctrlWrap -->
 
   <div id="toast"></div>
 
@@ -840,6 +1006,8 @@
   /* ================= 图表 ================= */
   var cv = $('chart'), ctx = cv.getContext('2d');
   function drawChart() {
+    var _cc = $('chartCard');
+    if (_cc && !_cc.offsetParent) return;  // 横屏隐藏时跳过重绘
     var dpr = window.devicePixelRatio || 1;
     var w = cv.clientWidth, h = cv.clientHeight;
     if (!w) return;
@@ -1063,7 +1231,7 @@
       };
       this.ws.onclose = function () {
         S.online = false; render();
-        if (S.cfg) setTimeout(function () { if (Link.mode === 'ws') Link.openWs(S.cfg); }, 3000);
+        if (S.cfg) setTimeout(function () { if (Link.mode === 'ws') Link.openWs(S.cfg); }, document.hidden ? 60000 : 3000);
       };
       this.ws.onerror = function () { };
     },
@@ -1449,6 +1617,30 @@
   };
 
   /* ================= 摄像头 ================= */
+  var CAMQ = {
+    smooth: { w: 640,  fps: 12, q: 7 },
+    hd:     { w: 1280, fps: 30, q: 4 },
+    fhd:    { w: 1920, fps: 30, q: 3 }
+  };
+  var camQuality = 'hd';
+  try {
+    var cq = localStorage.getItem('bambu_cam_quality') || 'hd';
+    if (CAMQ[cq]) camQuality = cq;
+  } catch (e) {}
+  function renderCamQ() {
+    document.querySelectorAll('.camq').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-q') === camQuality);
+    });
+  }
+  document.querySelectorAll('.camq').forEach(function (b) {
+    b.onclick = function () {
+      camQuality = b.getAttribute('data-q');
+      try { localStorage.setItem('bambu_cam_quality', camQuality); } catch (e) {}
+      renderCamQ();
+      if (S.camOn && !camNative) { camStop(); camStart(); }
+    };
+  });
+  renderCamQ();
   var camTimer = null;
   // APK 里 WebView 播不了 RTSP，交给原生层：隧道 + MediaPlayer 全屏播放
   var camNative = !!(window.AndroidBridge && window.AndroidBridge.camSupported &&
@@ -1482,7 +1674,12 @@
       showToast('摄像头连接失败，确认已开「局域网模式实况」', 'no');
     };
     // 浏览器原生支持 multipart/x-mixed-replace
-    img.src = '/api/cam.mjpg?w=640&fps=12&t=' + Date.now();
+    var cq = CAMQ[camQuality] || CAMQ.hd;
+    img.src = '/api/cam.mjpg?w=' + cq.w + '&fps=' + cq.fps + '&q=' + cq.q + '&t=' + Date.now();
+    clearTimeout(camTimer);
+    camTimer = setTimeout(function () {
+      if (S.camOn) { camStop(); showToast('摄像头已连续播放 1 小时，自动暂停'); }
+    }, 60 * 60 * 1000);
   }
   function camStop() {
     if (camNative) { window.AndroidBridge.camStop(); return; }
@@ -1495,6 +1692,20 @@
   }
   $('camPh').onclick = function () { S.camOn ? camStop() : camStart(); };
   $('camMeta').onclick = function () { S.camOn ? camStop() : camStart(); };
+
+  // 没有设备在看（切后台 / 关标签页）时：断摄像头、通知服务端进入静默
+  function setAway(away) {
+    if (Link.mode === 'ws' && Link.ws && Link.ws.readyState === 1) {
+      try { Link.ws.send(JSON.stringify({ type: 'presence', active: !away })); } catch (e) {}
+    }
+    if (away) {
+      clearTimeout(camTimer);
+      if (S.camOn && !camNative) camStop();
+    }
+  }
+  document.addEventListener('visibilitychange', function () { setAway(document.hidden); });
+  window.addEventListener('pagehide', function () { setAway(true); });
+  window.addEventListener('pageshow', function () { setAway(false); });
 
   /* ================= 启动 ================= */
   // 服务端（桥接）是否已预置访问码：预置了的话，设置面板里访问码可以留空
@@ -1514,6 +1725,7 @@
   } catch (e) {}
   window.addEventListener('resize', function () { drawChart(); });
   setInterval(function () {
+    if (document.hidden) return;
     // 心跳检测：超过 12 秒没数据判离线
     if (S.online && S.cfg && Date.now() - S.lastMsg > 12000) {
       S.online = false; S.state = 'OFFLINE'; render();
@@ -1575,7 +1787,146 @@
   }
   render();
   setTimeout(drawChart, 60);
-})();
+
+  /* ================= 横屏扩展：X/Y 点动 + 文件浏览 ================= */
+  /* 已并入主 IIFE，共享 $ / Link / S / showToast 作用域 */
+    var jogStep = 10;
+    var jogBusy = false;
+
+    function showJogToast(t,k){ if (typeof showToast === 'function') showToast(t,k); }
+
+    // 步长
+    var stepVal = $('stepVal');
+    if ($('stepDn')) $('stepDn').onclick = function(){
+      jogStep = Math.max(1, jogStep - 1); if (stepVal) stepVal.textContent = jogStep;
+    };
+    if ($('stepUp')) $('stepUp').onclick = function(){
+      jogStep = Math.min(50, jogStep + 1); if (stepVal) stepVal.textContent = jogStep;
+    };
+
+    // 判断打印机是否空闲：IDLE / FINISH 才允许点动
+    function printerIdle(){
+      var st = (S.gcodeState || S.state || '').toUpperCase();
+      return st === 'IDLE' || st === 'FINISH' || st === 'idle' || st === 'finish';
+    }
+    function updateJogEnabled(){
+      var idle = printerIdle();
+      document.querySelectorAll('[data-jog]').forEach(function(b){ b.disabled = !idle || jogBusy || !S.online; });
+      var h = $('jogHome'); if (h) h.disabled = !idle || jogBusy || !S.online;
+    }
+    // 每次状态渲染后刷新按钮可用性
+    // 用轻量轮询保持点动按钮状态同步（每 1s，仅改 5 个按钮的 disabled，开销可忽略）
+    setInterval(updateJogEnabled, 1000);
+
+    function sendJog(cmd, dist){
+      if (jogBusy) return;
+      if (!printerIdle()){
+        showJogToast('打印中，禁止移动轴', 'no'); return;
+      }
+      var label = cmd + (dist ? ' ' + dist + 'mm' : '');
+      if (!confirm('确认移动：' + label + '\n\n请确保喷头无遮挡、打印头附近无人手。')) return;
+      jogBusy = true; updateJogEnabled();
+      var seq = String(Date.now()).slice(-6);
+      var gcode;
+      if (cmd === 'HOME') {
+        gcode = 'G28';
+      } else {
+        var axis = cmd[0], sign = (cmd[1] === '+' ? '1' : '-1');
+        gcode = 'G91\nG1 ' + axis + (parseFloat(sign) * jogStep).toFixed(2) + ' F3000\nG90';
+      }
+      Link.send({ print: { sequence_id: seq, command: 'gcode_line', param: gcode } });
+      showJogToast('已发送：' + label, 'ok');
+      setTimeout(function(){ jogBusy = false; updateJogEnabled(); }, 1200);
+    }
+
+    document.querySelectorAll('[data-jog]').forEach(function(b){
+      b.onclick = function(){ sendJog(b.getAttribute('data-jog'), jogStep); };
+    });
+    if ($('jogHome')) $('jogHome').onclick = function(){
+      if (!confirm('确认归位（G28）？\n\n喷头会回到原点，请确保平台无异物。')) return;
+      sendJog('HOME', 0);
+    };
+
+    // ---------- 文件浏览 ----------
+    var fileCache = null;
+    var currentDir = 'cache';
+    function esc2(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function fmtSize(b){
+      b = Number(b) || 0;
+      if (b < 1024) return b + ' B';
+      var u = ['KB','MB','GB','TB'], i = -1, v = b;
+      do { v /= 1024; i++; } while (v >= 1024 && i < u.length - 1);
+      return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ' + u[i];
+    }
+    function renderFiles(){
+      var box = $('flist'); if (!box) return;
+      if (!fileCache || !fileCache.ok){ box.innerHTML = '<div class="fempty">' + (fileCache ? esc2(fileCache.error) : '加载失败') + '</div>'; return; }
+      var arr = currentDir === 'root' ? (fileCache.root || [])
+                                      : ((fileCache.directories || {})[currentDir] || []);
+      if (!arr.length){ box.innerHTML = '<div class="fempty">此目录为空</div>'; return; }
+      box.innerHTML = arr.map(function(it){
+        var n = typeof it === 'string' ? it : it.name;
+        var size = (typeof it === 'object' && it) ? (it.size || 0) : 0;
+        var isDir = (typeof it === 'object' && it) && !!it.dir;
+        var is3mf = /\.3mf$/i.test(n);
+        var isVideo = /\.(mp4|avi|mov)$/i.test(n);
+        var icon = isDir ? '▤' : (is3mf ? '▣' : (isVideo ? '▷' : '·'));
+        var action = is3mf ? '打印' : '';
+        // 非 3MF 文件（延时摄影视频、日志）提供下载链接
+        var dl = (is3mf || isDir) ? '' : '<a class="fdl" title="下载" href="/api/file?dir=' +
+                 encodeURIComponent(currentDir) + '&name=' + encodeURIComponent(n) + '" download>↓</a>';
+        var sz = '<span class="fs" title="' + (size ? size + ' 字节' : '') + '">' +
+                 (isDir ? '文件夹' : fmtSize(size)) + '</span>';
+        return '<div class="fitem' + (isDir ? ' isdir' : '') + '" data-fname="' + esc2(n) +
+               '"><span class="fi">' + icon + '</span><span class="fn">' + esc2(n) + '</span>' +
+               sz + dl + (action ? '<span class="fp">' + action + '</span>' : '') + '</div>';
+      }).join('');
+      box.querySelectorAll('.fitem').forEach(function(el){
+        el.onclick = function(){
+          var name = el.getAttribute('data-fname');
+          if (!/\.3mf$/i.test(name)) return;
+          if (!confirm('从打印机启动这个文件？\n\n' + name + '\n\n注意：会覆盖当前空闲状态开始新任务。')) return;
+          var seq = String(Date.now()).slice(-6);
+          Link.send({ print: { sequence_id: seq, command: 'project_file',
+            param: 'file:///sdcard/' + (currentDir === 'root' ? '' : currentDir + '/') + name,
+            project_type: 'gcode.3mf' } });
+          showJogToast('已发送打印指令：' + name, 'ok');
+        };
+      });
+    }
+    function loadFiles(){
+      var box = $('flist'); if (!box) return;
+      box.innerHTML = '<div class="fload">读取打印机文件…</div>';
+      fetch('/api/files').then(function(r){ return r.json(); }).then(function(d){
+        fileCache = d;
+        var meta = $('fileMeta');
+        if (meta && d.ok) {
+          var cf = d.directories && d.directories.cache || [];
+          var vf = d.directories && d.directories.timelapse || [];
+          var vbytes = vf.reduce(function(a, x){ return a + ((typeof x === 'object' && x && x.size) || 0); }, 0);
+          meta.textContent = cf.length + ' 模型 / ' + vf.length + ' 视频' +
+                             (vbytes ? ' · ' + fmtSize(vbytes) : '');
+        }
+        renderFiles();
+      }).catch(function(e){ box.innerHTML = '<div class="fempty">读取失败：' + esc2(e.message) + '</div>'; });
+    }
+    document.querySelectorAll('.ftab').forEach(function(t){
+      t.onclick = function(){
+        document.querySelectorAll('.ftab').forEach(function(x){ x.classList.remove('on'); });
+        t.classList.add('on');
+        currentDir = t.getAttribute('data-dir');
+        if (!fileCache) loadFiles(); else renderFiles();
+      };
+    });
+    if ($('flist')) { loadFiles(); setInterval(function(){ if (!document.hidden && $('fileWrap') && $('fileWrap').offsetParent) loadFiles(); }, 300000); }
+    updateJogEnabled();
+
+
+
+
+  })();
+
 </script>
+<script src="/layout.js?v=3"></script>
 </body>
 </html>

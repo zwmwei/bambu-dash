@@ -190,7 +190,7 @@ public class LanScan {
         }
     }
 
-    /** "CN=22E8BJ5A2101929, OU=..., O=..." → "22E8BJ5A2101929" */
+    /** "CN=22E8BJ5A0000000, OU=..., O=..." → "22E8BJ5A0000000"（示例 SN） */
     private static String shortName(String dn) {
         if (dn == null) return "";
         for (String part : dn.split(",")) {

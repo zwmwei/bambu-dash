@@ -102,7 +102,22 @@ function ffMajor() {
 }
 
 function tlsArgs() {
-  if (TLS_OFF === null) TLS_OFF = ffMajor() >= 6;
+  if (TLS_OFF === null) {
+    // 按版本号猜不可靠：Debian 的 ffmpeg 7.x 用 GnuTLS，不认 -tls_verify；
+    // Gyan/Windows 版 6+ 认。用一条最小命令实测，避免误判导致摄像头流失败。
+    let need = false;
+    const exe = findFfmpeg();
+    if (exe && ffMajor() >= 6) {
+      try {
+        const r = spawnSync(exe, ['-hide_banner', '-tls_verify', '0',
+          '-f', 'lavfi', '-i', 'nullsrc', '-frames:v', '1', '-f', 'null', '-'],
+          { timeout: 5000, encoding: 'utf8' });
+        const out = (r.stdout || '') + (r.stderr || '');
+        need = !/Option tls_verify not found|Unrecognized option/i.test(out);
+      } catch (e) { need = false; }
+    }
+    TLS_OFF = need;
+  }
   return TLS_OFF ? ['-tls_verify', '0'] : [];
 }
 
@@ -198,7 +213,7 @@ function stream(cfg, req, res, opts) {
     ...commonArgs(cfg),
     '-vf', `scale=${o.width || 640}:-2`,
     '-r', String(o.fps || 12),
-    '-q:v', '7',
+    '-q:v', String(o.q || 7),
     '-f', 'mjpeg',
     'pipe:1'
   ], { windowsHide: true });

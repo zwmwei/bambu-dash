@@ -65,7 +65,7 @@ PRINTER_MODEL=P2S            # 可选，型号；留空按通用配置
 ```
 
 - `PRINTER_IP`：打印机屏幕 → 设置 → 网络
-- `PRINTER_CODE`：同一页往下，「局域网模式(LAN Only)」那一块
+- `PRINTER_CODE`：打印机屏幕 → 设置 → 网络 → 「局域网模式(LAN Only)」那一页上的 8 位访问码；**取码即可，开关不用打开** —— P2S 新固件在云模式下本地 8883/990/322 照常监听，云和局域网可以同时用
 - `PRINTER_SERIAL`：序列号，可选
 - `PRINTER_MODEL`：机型，可选。可选值 `P2S` `P1S` `P1P` `X1C` `X1E` `X2D` `A1` `A1M` `A2L` `H2D` `H2S` `H2C`
 
